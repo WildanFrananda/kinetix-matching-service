@@ -71,7 +71,7 @@ defmodule KinetixMatching.MixProject do
       {:telemetry_metrics_prometheus_core, "~> 1.2"},
       {:telemetry_poller, "~> 1.0"},
       {:jason, "~> 1.2"},
-      {:bcrypt_elixir, "~> 3.0"},
+      {:bcrypt_elixir, "~> 4.0"},
       {:joken, "~> 2.6"},
       {:hammer, "~> 7.0"},
       {:dns_cluster, "~> 0.3.1"},
