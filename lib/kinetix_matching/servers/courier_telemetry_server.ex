@@ -7,9 +7,14 @@ defmodule KinetixMatching.CourierTelemetryServer do
 
   require Logger
 
+  alias Google.Protobuf.Timestamp
   alias KinetixMatching.Dispatch
+  alias KinetixMatching.Dispatch.ShadowSnapshot
   alias KinetixMatching.Proto.Common.V1.ErrorDetail
+  alias KinetixMatching.Proto.Fleet.V1.AnonymizedDispatchCourier
+  alias KinetixMatching.Proto.Fleet.V1.AnonymizedDispatchOrder
   alias KinetixMatching.Proto.Fleet.V1.DispatchCourierResponse
+  alias KinetixMatching.Proto.Fleet.V1.GetDispatchShadowSnapshotResponse
   alias KinetixMatching.Tracking
 
   @spec dispatch_courier(
@@ -46,6 +51,41 @@ defmodule KinetixMatching.CourierTelemetryServer do
     else
       {:error, reason} -> refuse(request, reason)
     end
+  end
+
+  @spec get_dispatch_shadow_snapshot(
+          KinetixMatching.Proto.Fleet.V1.GetDispatchShadowSnapshotRequest.t(),
+          GRPC.Server.Stream.t()
+        ) :: GetDispatchShadowSnapshotResponse.t()
+  def get_dispatch_shadow_snapshot(request, _stream) do
+    snapshot = ShadowSnapshot.capture(request.max_orders, request.max_couriers)
+
+    %GetDispatchShadowSnapshotResponse{
+      orders:
+        Enum.map(snapshot.orders, fn item ->
+          %AnonymizedDispatchOrder{
+            order_index: item.order_index,
+            weight_kg: item.weight_kg,
+            pickup_lat: item.pickup_lat,
+            pickup_lon: item.pickup_lon
+          }
+        end),
+      couriers:
+        Enum.map(snapshot.couriers, fn item ->
+          %AnonymizedDispatchCourier{
+            courier_index: item.courier_index,
+            capacity_kg: item.capacity_kg,
+            current_lat: item.current_lat,
+            current_lon: item.current_lon
+          }
+        end),
+      total_pending_orders: snapshot.total_pending_orders,
+      total_online_couriers: snapshot.total_online_couriers,
+      captured_at: %Timestamp{
+        seconds: DateTime.to_unix(snapshot.captured_at, :second),
+        nanos: elem(snapshot.captured_at.microsecond, 0) * 1_000
+      }
+    }
   end
 
   @spec point(term()) :: KinetixMatching.Dispatch.point() | nil

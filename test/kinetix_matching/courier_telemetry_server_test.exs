@@ -12,6 +12,8 @@ defmodule KinetixMatching.CourierTelemetryServerTest do
   alias KinetixMatching.FakeOrder
   alias KinetixMatching.Proto.Common.V1.GeoPoint
   alias KinetixMatching.Proto.Fleet.V1.DispatchCourierRequest
+  alias KinetixMatching.Proto.Fleet.V1.GetDispatchShadowSnapshotRequest
+  alias KinetixMatching.Proto.Fleet.V1.GetDispatchShadowSnapshotResponse
   alias KinetixMatching.Tracking
   alias KinetixMatching.Tracking.StateCache
 
@@ -308,6 +310,78 @@ defmodule KinetixMatching.CourierTelemetryServerTest do
 
     assert_raise DBConnection.OwnershipError, fn ->
       CourierTelemetryServer.dispatch_courier(request, nil)
+    end
+  end
+
+  describe "get_dispatch_shadow_snapshot/2" do
+    test "returns anonymized active orders and online couriers with 3-decimal coordinates and zero PII" do
+      {driver_a, _principal_a} = payable_driver()
+      {driver_b, _principal_b} = payable_driver()
+      {driver_c, _principal_c} = payable_driver()
+
+      :ok =
+        Tracking.track_location(
+          driver_a.id,
+          telemetry_attrs(%{latitude: -6.175489, longitude: 106.827291})
+        )
+
+      :ok =
+        Tracking.track_location(
+          driver_b.id,
+          telemetry_attrs(%{latitude: -6.208844, longitude: 106.845612})
+        )
+
+      :ok =
+        Tracking.track_location(
+          driver_c.id,
+          telemetry_attrs(%{latitude: -6.221912, longitude: 106.851188})
+        )
+
+      {:ok, _} = Tracking.fetch_state(driver_a.id)
+      {:ok, _} = Tracking.fetch_state(driver_b.id)
+      {:ok, _} = Tracking.fetch_state(driver_c.id)
+
+      order_num = "ORD-SHADOW-SECRET-1"
+      assert dispatch(order_num).success == true
+
+      res =
+        CourierTelemetryServer.get_dispatch_shadow_snapshot(
+          %GetDispatchShadowSnapshotRequest{max_orders: 3, max_couriers: 3},
+          nil
+        )
+
+      assert res.total_pending_orders == 1
+      assert res.total_online_couriers == 2
+      assert length(res.orders) == 1
+      assert length(res.couriers) == 2
+      assert res.captured_at.seconds > 0
+
+      [order] = res.orders
+      assert order.order_index == 0
+      assert order.pickup_lat == -6.175
+      assert order.pickup_lon == 106.827
+
+      assert Enum.map(res.couriers, & &1.courier_index) == [0, 1]
+
+      wire = GetDispatchShadowSnapshotResponse.encode(res)
+      refute String.contains?(wire, order_num)
+      refute String.contains?(wire, @merchant)
+      refute String.contains?(wire, driver_a.id)
+      refute String.contains?(wire, driver_b.id)
+      refute String.contains?(wire, driver_a.vehicle_plate)
+    end
+
+    test "clamps request bounds and returns empty lists when no live data exists" do
+      res =
+        CourierTelemetryServer.get_dispatch_shadow_snapshot(
+          %GetDispatchShadowSnapshotRequest{max_orders: 0, max_couriers: 99},
+          nil
+        )
+
+      assert res.total_pending_orders == 0
+      assert res.total_online_couriers == 0
+      assert res.orders == []
+      assert res.couriers == []
     end
   end
 end
