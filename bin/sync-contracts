@@ -13,9 +13,17 @@ set -eu
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="https://github.com/WildanFrananda/kinetix-contracts.git"
-TAG="v1.14.0"
-COMMIT="e88da52ca77481dec5bb357e88e23f8b566e7f37"
+TAG="v1.16.0"
+COMMIT="cf8c783eabc29032adafbfeabcd58c5286e155c0"
 DEST="$HERE/.contracts"
+
+if [ -n "${CONTRACTS_LOCAL_DIR:-}" ]; then
+  rm -rf "$DEST"
+  mkdir -p "$DEST"
+  cp -R "$CONTRACTS_LOCAL_DIR" "$DEST/proto"
+  echo "contracts synced from local directory $CONTRACTS_LOCAL_DIR"
+  exit 0
+fi
 
 if [ -d "$DEST/.git" ]; then
   got="$(git -C "$DEST" rev-parse HEAD)"

@@ -12,6 +12,7 @@ defmodule KinetixMatching.CourierTelemetryServerTest do
   alias KinetixMatching.FakeOrder
   alias KinetixMatching.Proto.Common.V1.GeoPoint
   alias KinetixMatching.Proto.Fleet.V1.DispatchCourierRequest
+  alias KinetixMatching.Proto.Fleet.V1.GetDispatchCallContextRequest
   alias KinetixMatching.Proto.Fleet.V1.GetDispatchShadowSnapshotRequest
   alias KinetixMatching.Proto.Fleet.V1.GetDispatchShadowSnapshotResponse
   alias KinetixMatching.Tracking
@@ -382,6 +383,59 @@ defmodule KinetixMatching.CourierTelemetryServerTest do
       assert res.total_online_couriers == 0
       assert res.orders == []
       assert res.couriers == []
+    end
+  end
+
+  describe "get_dispatch_call_context/2" do
+    test "returns found false for blank or unknown order numbers" do
+      blank =
+        CourierTelemetryServer.get_dispatch_call_context(
+          %GetDispatchCallContextRequest{order_number: "   "},
+          nil
+        )
+
+      missing =
+        CourierTelemetryServer.get_dispatch_call_context(
+          %GetDispatchCallContextRequest{order_number: "ORD-NO-SUCH-DELIVERY"},
+          nil
+        )
+
+      assert blank.found == false
+      assert missing.found == false
+    end
+
+    test "returns assigned courier, merchant, and status for active and delivered dispatches" do
+      {driver, principal} = payable_driver()
+      number = order_number()
+      assert dispatch(number).success == true
+
+      assigned =
+        CourierTelemetryServer.get_dispatch_call_context(
+          %GetDispatchCallContextRequest{order_number: number},
+          nil
+        )
+
+      assert assigned.found == true
+      assert assigned.order_number == number
+      assert assigned.status == :DISPATCH_CALL_STATUS_ASSIGNED
+      assert assigned.courier_principal_id == principal
+      assert assigned.merchant_principal_id == @merchant
+      assert assigned.delivered_at == nil
+
+      order = Repo.get_by!(Order, order_number: number)
+      {:ok, _} = Dispatch.mark_picked_up(order.id, driver.id)
+      {:ok, _} = Dispatch.mark_delivered(order.id, driver.id, proof_for(order.id))
+
+      delivered =
+        CourierTelemetryServer.get_dispatch_call_context(
+          %GetDispatchCallContextRequest{order_number: number},
+          nil
+        )
+
+      assert delivered.found == true
+      assert delivered.status == :DISPATCH_CALL_STATUS_DELIVERED
+      assert delivered.courier_principal_id == principal
+      assert delivered.delivered_at.seconds > 0
     end
   end
 end

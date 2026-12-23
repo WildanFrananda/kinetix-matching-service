@@ -14,6 +14,7 @@ defmodule KinetixMatching.CourierTelemetryServer do
   alias KinetixMatching.Proto.Fleet.V1.AnonymizedDispatchCourier
   alias KinetixMatching.Proto.Fleet.V1.AnonymizedDispatchOrder
   alias KinetixMatching.Proto.Fleet.V1.DispatchCourierResponse
+  alias KinetixMatching.Proto.Fleet.V1.GetDispatchCallContextResponse
   alias KinetixMatching.Proto.Fleet.V1.GetDispatchShadowSnapshotResponse
   alias KinetixMatching.Tracking
 
@@ -85,6 +86,45 @@ defmodule KinetixMatching.CourierTelemetryServer do
         seconds: DateTime.to_unix(snapshot.captured_at, :second),
         nanos: elem(snapshot.captured_at.microsecond, 0) * 1_000
       }
+    }
+  end
+
+  @spec get_dispatch_call_context(
+          KinetixMatching.Proto.Fleet.V1.GetDispatchCallContextRequest.t(),
+          GRPC.Server.Stream.t()
+        ) :: GetDispatchCallContextResponse.t()
+  def get_dispatch_call_context(request, _stream) do
+    case Dispatch.get_by_order_number(request.order_number) do
+      {:error, :not_found} ->
+        %GetDispatchCallContextResponse{found: false}
+
+      {:ok, delivery} ->
+        %GetDispatchCallContextResponse{
+          found: true,
+          order_number: delivery.order_number || "",
+          status: dispatch_call_status(delivery.status),
+          courier_principal_id: delivery.courier_principal_id || "",
+          merchant_principal_id: delivery.merchant_principal_id || "",
+          delivered_at: to_timestamp(delivery.delivered_at)
+        }
+    end
+  end
+
+  @spec dispatch_call_status(KinetixMatching.Dispatch.Delivery.status() | nil) :: atom()
+  defp dispatch_call_status(:pending), do: :DISPATCH_CALL_STATUS_PENDING
+  defp dispatch_call_status(:assigned), do: :DISPATCH_CALL_STATUS_ASSIGNED
+  defp dispatch_call_status(:picked_up), do: :DISPATCH_CALL_STATUS_PICKED_UP
+  defp dispatch_call_status(:delivered), do: :DISPATCH_CALL_STATUS_DELIVERED
+  defp dispatch_call_status(:cancelled), do: :DISPATCH_CALL_STATUS_CANCELLED
+  defp dispatch_call_status(_other), do: :DISPATCH_CALL_STATUS_UNSPECIFIED
+
+  @spec to_timestamp(DateTime.t() | nil) :: Timestamp.t() | nil
+  defp to_timestamp(nil), do: nil
+
+  defp to_timestamp(%DateTime{} = at) do
+    %Timestamp{
+      seconds: DateTime.to_unix(at, :second),
+      nanos: elem(at.microsecond, 0) * 1_000
     }
   end
 
