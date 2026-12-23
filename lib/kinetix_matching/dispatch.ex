@@ -77,6 +77,22 @@ defmodule KinetixMatching.Dispatch do
 
   @typep proof :: %{principal: String.t(), photo: Proof.digest(), signature: Proof.digest()}
 
+  @spec get_by_order_number(String.t()) :: {:ok, Order.t()} | {:error, :not_found}
+  def get_by_order_number(order_number) when is_binary(order_number) do
+    case String.trim(order_number) do
+      "" ->
+        {:error, :not_found}
+
+      trimmed ->
+        case Repo.get_by(Order, order_number: trimmed) do
+          %Order{} = delivery -> {:ok, delivery}
+          nil -> {:error, :not_found}
+        end
+    end
+  end
+
+  def get_by_order_number(_other), do: {:error, :not_found}
+
   @spec dispatch_for_order(String.t(), String.t(), point() | nil, point() | nil, integer()) ::
           {:ok, Order.t()} | {:error, dispatch_error()}
   def dispatch_for_order(
