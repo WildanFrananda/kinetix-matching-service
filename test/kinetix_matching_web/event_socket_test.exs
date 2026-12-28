@@ -157,8 +157,16 @@ defmodule KinetixMatchingWeb.EventSocketTest do
 
       assert active_ping_reply["event"] == "command.ack"
 
-      assert [{^order_number, status_env}, {^order_number, pos_env}] =
-               FakePositionPublisher.published()
+      assert [
+               {^order_number, pending_env},
+               {^order_number, status_env},
+               {^order_number, pos_env}
+             ] = FakePositionPublisher.published()
+
+      assert pending_env.event == "order.status.updated"
+      assert pending_env.orderId == order_number
+      assert pending_env.data.status == "pending"
+      assert pending_env.data.milestone == "PENDING_COURIER"
 
       assert status_env.event == "order.status.updated"
       assert status_env.orderId == order_number
@@ -389,6 +397,7 @@ defmodule KinetixMatchingWeb.EventSocketTest do
         |> Enum.map(fn {_ord, env} -> {env.sequence, env.data.status, env.data.milestone} end)
 
       assert status_milestones == [
+               {1, "pending", "PENDING_COURIER"},
                {2, "assigned", "COURIER_ASSIGNED"},
                {3, "picked_up", "PICKED_UP"},
                {4, "delivered", "DELIVERED"}
