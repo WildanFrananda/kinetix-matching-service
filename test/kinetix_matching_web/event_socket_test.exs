@@ -156,7 +156,16 @@ defmodule KinetixMatchingWeb.EventSocketTest do
         })
 
       assert active_ping_reply["event"] == "command.ack"
-      assert [{^order_number, pos_env}] = FakePositionPublisher.published()
+
+      assert [{^order_number, status_env}, {^order_number, pos_env}] =
+               FakePositionPublisher.published()
+
+      assert status_env.event == "order.status.updated"
+      assert status_env.orderId == order_number
+      assert status_env.data.status == "assigned"
+      assert status_env.data.milestone == "COURIER_ASSIGNED"
+      assert status_env.data.courierPrincipalId == driver.id
+
       assert pos_env.event == "courier.location.updated"
       assert pos_env.orderId == order_number
       assert pos_env.sequence == nil
@@ -371,6 +380,19 @@ defmodule KinetixMatchingWeb.EventSocketTest do
       assert delivered_reply["data"]["order"]["status"] == "delivered"
       assert delivered_reply["data"]["order"]["eventSequence"] == 4
       assert state.active_order == nil
+
+      status_milestones =
+        FakePositionPublisher.published()
+        |> Enum.filter(fn {ord, env} ->
+          ord == order_number and env.event == "order.status.updated"
+        end)
+        |> Enum.map(fn {_ord, env} -> {env.sequence, env.data.status, env.data.milestone} end)
+
+      assert status_milestones == [
+               {2, "assigned", "COURIER_ASSIGNED"},
+               {3, "picked_up", "PICKED_UP"},
+               {4, "delivered", "DELIVERED"}
+             ]
     end
 
     test "emits matching.job.unassigned and bumps sequence when unassigned", %{
