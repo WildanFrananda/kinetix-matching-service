@@ -16,9 +16,18 @@ defmodule KinetixMatchingWeb.Router do
     get "/metrics", MetricsController, :index
   end
 
+  pipeline :courier_api do
+    plug KinetixMatchingWeb.Plugs.RequireRole, ["courier"]
+  end
+
   scope "/api/v1", KinetixMatchingWeb do
     pipe_through :authenticated_api
     get "/driver/me", Api.V1.DriverProfileController, :show
+  end
+
+  scope "/api/v1", KinetixMatchingWeb do
+    pipe_through [:authenticated_api, :courier_api]
+    get "/driver/dispatches", Api.V1.DriverDispatchController, :index
   end
 
   pipeline :fleet_operator do

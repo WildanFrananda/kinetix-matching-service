@@ -11,6 +11,7 @@ defmodule KinetixMatching.CourierTelemetryServerTest do
   alias KinetixMatching.FakeIdentity
   alias KinetixMatching.FakeOrder
   alias KinetixMatching.Proto.Common.V1.GeoPoint
+  alias KinetixMatching.Proto.Common.V1.Money
   alias KinetixMatching.Proto.Fleet.V1.DispatchCourierRequest
   alias KinetixMatching.Proto.Fleet.V1.GetDispatchCallContextRequest
   alias KinetixMatching.Proto.Fleet.V1.GetDispatchShadowSnapshotRequest
@@ -176,6 +177,72 @@ defmodule KinetixMatching.CourierTelemetryServerTest do
       assert second.success == true
       assert first.dispatch_ref == second.dispatch_ref
       assert Repo.aggregate(Order, :count) == 1
+    end
+
+    test "persists human-readable pickup, dropoff, recipient, tier, and shipping fee context" do
+      payable_driver()
+      number = order_number()
+
+      res =
+        CourierTelemetryServer.dispatch_courier(
+          %DispatchCourierRequest{
+            merchant_principal_id: @merchant,
+            order_number: number,
+            pickup_point: %GeoPoint{latitude: elem(@pickup, 0), longitude: elem(@pickup, 1)},
+            delivery_point: %GeoPoint{latitude: -6.2088, longitude: 106.8456},
+            pickup_address_text: "  Jl. Sudirman No. 1, Jakarta  ",
+            delivery_address_text: "Jl. Thamrin No. 9, Jakarta",
+            merchant_store_name: "Kinetix Flagship",
+            recipient_name: "Budi Santoso",
+            shipping_service_tier: "INSTANT",
+            shipping_fee: %Money{amount_minor: 1_500_000, currency: "idr"}
+          },
+          nil
+        )
+
+      assert res.success == true
+
+      job = Repo.get_by!(Order, order_number: number)
+      assert job.pickup_address == "Jl. Sudirman No. 1, Jakarta"
+      assert job.dropoff_address == "Jl. Thamrin No. 9, Jakarta"
+      assert job.merchant_store_name == "Kinetix Flagship"
+      assert job.recipient_name == "Budi Santoso"
+      assert job.shipping_service_tier == "INSTANT"
+      assert job.shipping_fee_minor == 1_500_000
+      assert job.shipping_fee_currency == "IDR"
+    end
+
+    test "normalizes blank delivery context fields and missing fee currency to nil" do
+      payable_driver()
+      number = order_number()
+
+      res =
+        CourierTelemetryServer.dispatch_courier(
+          %DispatchCourierRequest{
+            merchant_principal_id: @merchant,
+            order_number: number,
+            pickup_point: %GeoPoint{latitude: elem(@pickup, 0), longitude: elem(@pickup, 1)},
+            delivery_point: %GeoPoint{latitude: -6.2088, longitude: 106.8456},
+            pickup_address_text: "   ",
+            delivery_address_text: "",
+            merchant_store_name: " ",
+            recipient_name: "",
+            shipping_service_tier: "  ",
+            shipping_fee: %Money{amount_minor: 500, currency: " "}
+          },
+          nil
+        )
+
+      assert res.success == true
+
+      job = Repo.get_by!(Order, order_number: number)
+      assert job.pickup_address == nil
+      assert job.dropoff_address == nil
+      assert job.merchant_store_name == nil
+      assert job.recipient_name == nil
+      assert job.shipping_service_tier == nil
+      assert job.shipping_fee_minor == nil
+      assert job.shipping_fee_currency == nil
     end
   end
 
@@ -343,7 +410,20 @@ defmodule KinetixMatching.CourierTelemetryServerTest do
       {:ok, _} = Tracking.fetch_state(driver_c.id)
 
       order_num = "ORD-SHADOW-SECRET-1"
-      assert dispatch(order_num).success == true
+
+      assert CourierTelemetryServer.dispatch_courier(
+               %DispatchCourierRequest{
+                 merchant_principal_id: @merchant,
+                 order_number: order_num,
+                 pickup_point: %GeoPoint{latitude: elem(@pickup, 0), longitude: elem(@pickup, 1)},
+                 delivery_point: %GeoPoint{latitude: -6.2088, longitude: 106.8456},
+                 pickup_address_text: "Secret Pickup Lane 99",
+                 delivery_address_text: "Secret Dropoff Road 42",
+                 merchant_store_name: "Hidden Store",
+                 recipient_name: "Private Recipient"
+               },
+               nil
+             ).success == true
 
       res =
         CourierTelemetryServer.get_dispatch_shadow_snapshot(
@@ -370,6 +450,10 @@ defmodule KinetixMatching.CourierTelemetryServerTest do
       refute String.contains?(wire, driver_a.id)
       refute String.contains?(wire, driver_b.id)
       refute String.contains?(wire, driver_a.vehicle_plate)
+      refute String.contains?(wire, "Secret Pickup Lane")
+      refute String.contains?(wire, "Secret Dropoff Road")
+      refute String.contains?(wire, "Hidden Store")
+      refute String.contains?(wire, "Private Recipient")
     end
 
     test "clamps request bounds and returns empty lists when no live data exists" do

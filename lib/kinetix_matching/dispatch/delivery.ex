@@ -25,6 +25,13 @@ defmodule KinetixMatching.Dispatch.Delivery do
           order_number: String.t() | nil,
           merchant_principal_id: String.t() | nil,
           awb_number: String.t() | nil,
+          pickup_address: String.t() | nil,
+          dropoff_address: String.t() | nil,
+          merchant_store_name: String.t() | nil,
+          recipient_name: String.t() | nil,
+          shipping_service_tier: String.t() | nil,
+          shipping_fee_minor: non_neg_integer() | nil,
+          shipping_fee_currency: String.t() | nil,
           pod_photo_url: String.t() | nil,
           pod_signature: String.t() | nil,
           delivered_at: DateTime.t() | nil,
@@ -61,6 +68,13 @@ defmodule KinetixMatching.Dispatch.Delivery do
     field(:order_number, :string)
     field(:merchant_principal_id, :string)
     field(:awb_number, :string)
+    field(:pickup_address, :string)
+    field(:dropoff_address, :string)
+    field(:merchant_store_name, :string)
+    field(:recipient_name, :string)
+    field(:shipping_service_tier, :string)
+    field(:shipping_fee_minor, :integer)
+    field(:shipping_fee_currency, :string)
     field(:pod_photo_url, :string)
     field(:pod_signature, :string)
     field(:delivered_at, :utc_datetime_usec)
@@ -81,7 +95,20 @@ defmodule KinetixMatching.Dispatch.Delivery do
     order
     |> cast(
       attrs,
-      @required_fields ++ [:weight_kg, :merchant_principal_id, :order_number, :awb_number]
+      @required_fields ++
+        [
+          :weight_kg,
+          :merchant_principal_id,
+          :order_number,
+          :awb_number,
+          :pickup_address,
+          :dropoff_address,
+          :merchant_store_name,
+          :recipient_name,
+          :shipping_service_tier,
+          :shipping_fee_minor,
+          :shipping_fee_currency
+        ]
     )
     |> validate_required(@required_fields)
     |> validate_coordinate(:pickup_latitude, -90, 90)
@@ -89,8 +116,18 @@ defmodule KinetixMatching.Dispatch.Delivery do
     |> validate_coordinate(:dropoff_latitude, -90, 90)
     |> validate_coordinate(:dropoff_longitude, -180, 180)
     |> validate_number(:weight_kg, greater_than_or_equal_to: 0, less_than_or_equal_to: 5_000)
+    |> validate_length(:pickup_address, max: 500)
+    |> validate_length(:dropoff_address, max: 500)
+    |> validate_length(:merchant_store_name, max: 255)
+    |> validate_length(:recipient_name, max: 128)
+    |> validate_length(:shipping_service_tier, max: 50)
+    |> validate_number(:shipping_fee_minor, greater_than_or_equal_to: 0)
+    |> validate_length(:shipping_fee_currency, max: 8)
     |> check_constraint(:pickup_latitude, name: :deliveries_pickup_latitude_range)
     |> check_constraint(:dropoff_latitude, name: :deliveries_dropoff_latitude_range)
+    |> check_constraint(:shipping_fee_minor,
+      name: :deliveries_shipping_fee_minor_non_negative
+    )
     |> unique_constraint(:order_number)
     |> unique_constraint(:awb_number)
   end

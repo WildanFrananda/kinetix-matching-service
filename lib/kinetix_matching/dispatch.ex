@@ -71,6 +71,22 @@ defmodule KinetixMatching.Dispatch do
           before: Types.id() | nil
         ]
 
+  @type driver_order_filter :: [
+          status: Order.status() | :active | :all,
+          limit: pos_integer() | nil,
+          before: Types.id() | nil
+        ]
+
+  @type dispatch_context :: %{
+          optional(:pickup_address) => String.t() | nil,
+          optional(:dropoff_address) => String.t() | nil,
+          optional(:merchant_store_name) => String.t() | nil,
+          optional(:recipient_name) => String.t() | nil,
+          optional(:shipping_service_tier) => String.t() | nil,
+          optional(:shipping_fee_minor) => non_neg_integer() | nil,
+          optional(:shipping_fee_currency) => String.t() | nil
+        }
+
   @type order_page :: %{orders: [Order.t()], next_cursor: Types.id() | nil}
 
   @typep outcome :: :changed | :repeated
@@ -93,20 +109,29 @@ defmodule KinetixMatching.Dispatch do
 
   def get_by_order_number(_other), do: {:error, :not_found}
 
-  @spec dispatch_for_order(String.t(), String.t(), point() | nil, point() | nil, integer()) ::
+  @spec dispatch_for_order(
+          String.t(),
+          String.t(),
+          point() | nil,
+          point() | nil,
+          integer(),
+          dispatch_context()
+        ) ::
           {:ok, Order.t()} | {:error, dispatch_error()}
   def dispatch_for_order(
         order_number,
         merchant_principal_id,
         pickup_point,
         delivery_point,
-        parcel_weight_grams
+        parcel_weight_grams,
+        context \\ %{}
       ) do
     with {:ok, number} <- require_order_number(order_number),
          {:ok, pickup} <- require_point(pickup_point, :pickup),
          {:ok, delivery} <- require_point(delivery_point, :delivery),
          {:ok, weight_kg} <- parcel_kilograms(parcel_weight_grams),
-         {:ok, order} <- find_or_book(number, merchant_principal_id, pickup, delivery, weight_kg) do
+         {:ok, order} <-
+           find_or_book(number, merchant_principal_id, pickup, delivery, weight_kg, context) do
       assign_if_unassigned(order)
     end
   end
@@ -138,23 +163,38 @@ defmodule KinetixMatching.Dispatch do
 
   defp require_order_number(_order_number), do: {:error, :blank_order_number}
 
-  @spec find_or_book(String.t(), String.t(), point(), point(), non_neg_integer()) ::
+  @spec find_or_book(
+          String.t(),
+          String.t(),
+          point(),
+          point(),
+          non_neg_integer(),
+          dispatch_context()
+        ) ::
           {:ok, Order.t()} | {:error, dispatch_error()}
-  defp find_or_book(order_number, merchant_principal_id, pickup, delivery, weight_kg) do
+  defp find_or_book(order_number, merchant_principal_id, pickup, delivery, weight_kg, context) do
     case Repo.get_by(Order, order_number: order_number) do
       %Order{} = existing -> {:ok, existing}
-      nil -> book(order_number, merchant_principal_id, pickup, delivery, weight_kg)
+      nil -> book(order_number, merchant_principal_id, pickup, delivery, weight_kg, context)
     end
   end
 
-  @spec book(String.t(), String.t(), point(), point(), non_neg_integer()) ::
+  @spec book(
+          String.t(),
+          String.t(),
+          point(),
+          point(),
+          non_neg_integer(),
+          dispatch_context()
+        ) ::
           {:ok, Order.t()} | {:error, dispatch_error()}
   defp book(
          order_number,
          merchant_principal_id,
          {pickup_lat, pickup_lng},
          {drop_lat, drop_lng},
-         weight_kg
+         weight_kg,
+         context
        ) do
     create_order(%{
       order_number: order_number,
@@ -164,7 +204,14 @@ defmodule KinetixMatching.Dispatch do
       dropoff_latitude: drop_lat,
       dropoff_longitude: drop_lng,
       weight_kg: weight_kg,
-      awb_number: Order.issue_awb()
+      awb_number: Order.issue_awb(),
+      pickup_address: Map.get(context, :pickup_address),
+      dropoff_address: Map.get(context, :dropoff_address),
+      merchant_store_name: Map.get(context, :merchant_store_name),
+      recipient_name: Map.get(context, :recipient_name),
+      shipping_service_tier: Map.get(context, :shipping_service_tier),
+      shipping_fee_minor: Map.get(context, :shipping_fee_minor),
+      shipping_fee_currency: Map.get(context, :shipping_fee_currency)
     })
   end
 
@@ -265,6 +312,23 @@ defmodule KinetixMatching.Dispatch do
     )
     |> order_by([o], desc: o.assigned_at)
     |> Repo.all()
+  end
+
+  @spec list_orders_for_driver(Types.principal_id(), driver_order_filter()) :: order_page()
+  def list_orders_for_driver(courier_principal_id, opts \\ []) do
+    size = Keyword.get(opts, :limit) || @default_page_size
+
+    {page, rest} =
+      Order
+      |> where([o], o.courier_principal_id == ^courier_principal_id)
+      |> filter_driver_status(Keyword.get(opts, :status, :all))
+      |> filter_before(Keyword.get(opts, :before))
+      |> order_by([o], desc: o.id)
+      |> limit(^(size + 1))
+      |> Repo.all()
+      |> Enum.split(size)
+
+    %{orders: page, next_cursor: next_cursor(page, rest)}
   end
 
   @spec assign_order(Types.id(), float()) ::
@@ -805,6 +869,13 @@ defmodule KinetixMatching.Dispatch do
   @spec filter_status(Ecto.Queryable.t(), Order.status() | :all) :: Ecto.Queryable.t()
   defp filter_status(query, :all), do: query
   defp filter_status(query, status), do: where(query, [o], o.status == ^status)
+
+  @spec filter_driver_status(Ecto.Queryable.t(), Order.status() | :active | :all) ::
+          Ecto.Queryable.t()
+  defp filter_driver_status(query, :active),
+    do: where(query, [o], o.status in [:assigned, :picked_up])
+
+  defp filter_driver_status(query, status), do: filter_status(query, status)
 
   @spec filter_before(Ecto.Queryable.t(), Types.id() | nil) :: Ecto.Queryable.t()
   defp filter_before(query, nil), do: query

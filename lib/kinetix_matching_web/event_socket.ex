@@ -39,7 +39,8 @@ defmodule KinetixMatchingWeb.EventSocket do
     with {:ok, _standing} <- Tracking.courier_standing(courier_principal_id),
          {:ok, driver_state} <- Tracking.attach_channel(courier_principal_id, self()) do
       :ok = Events.subscribe_driver(courier_principal_id)
-      active_order = Dispatch.active_order_for_driver(courier_principal_id)
+      active_orders = Dispatch.active_orders_for_driver(courier_principal_id)
+      active_order = List.first(active_orders)
 
       state = %{
         role: :courier,
@@ -56,7 +57,8 @@ defmodule KinetixMatchingWeb.EventSocket do
           sequence_of(active_order),
           %{
             dutyStatus: Atom.to_string(driver_state.status),
-            activeOrder: order_or_nil(active_order)
+            activeOrder: order_or_nil(active_order),
+            activeOrders: Enum.map(active_orders, &Mapper.order_payload/1)
           }
         )
 
@@ -142,7 +144,8 @@ defmodule KinetixMatchingWeb.EventSocket do
         {:order_unassigned, %Order{} = order},
         %{role: :courier, courier_principal_id: courier_principal_id} = state
       ) do
-    active = Dispatch.active_order_for_driver(courier_principal_id)
+    active_orders = Dispatch.active_orders_for_driver(courier_principal_id)
+    active = List.first(active_orders)
 
     unassigned_frame =
       Envelope.server_event(
@@ -159,7 +162,8 @@ defmodule KinetixMatchingWeb.EventSocket do
         sequence_of(active),
         %{
           dutyStatus: Atom.to_string(Tracking.live_status(courier_principal_id)),
-          activeOrder: order_or_nil(active)
+          activeOrder: order_or_nil(active),
+          activeOrders: Enum.map(active_orders, &Mapper.order_payload/1)
         }
       )
 
@@ -365,7 +369,10 @@ defmodule KinetixMatchingWeb.EventSocket do
 
     case Dispatch.mark_delivered(order_id, courier_principal_id, pod_attrs) do
       {:ok, %Order{} = order} ->
-        next_state = %{state | active_order: nil}
+        next_state = %{
+          state
+          | active_order: Dispatch.active_order_for_driver(courier_principal_id)
+        }
 
         {:push,
          {:text, Jason.encode!(Envelope.ack(request_id, %{order: Mapper.order_payload(order)}))},

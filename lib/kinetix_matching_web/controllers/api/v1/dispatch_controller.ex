@@ -119,6 +119,13 @@ defmodule KinetixMatchingWeb.Api.V1.DispatchController do
       courier_principal_id: order.courier_principal_id,
       pickup: %{latitude: order.pickup_latitude, longitude: order.pickup_longitude},
       dropoff: %{latitude: order.dropoff_latitude, longitude: order.dropoff_longitude},
+      pickup_address: order.pickup_address,
+      dropoff_address: order.dropoff_address,
+      merchant_store_name: order.merchant_store_name,
+      recipient_name: order.recipient_name,
+      shipping_service_tier: order.shipping_service_tier,
+      shipping_fee_minor: order.shipping_fee_minor,
+      shipping_fee_currency: order.shipping_fee_currency,
       assigned_at: order.assigned_at,
       delivered_at: order.delivered_at,
       inserted_at: order.inserted_at
