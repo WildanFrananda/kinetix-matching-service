@@ -96,6 +96,15 @@ defmodule KinetixMatchingWeb.Api.V1.DriverProfileControllerTest do
     assert body["error"] == "no_driver_record"
   end
 
+  test "tells an account with a blank vehicle plate that it has no vehicle yet" do
+    sub = principal()
+    _missing = registered_driver_fixture(sub, %{vehicle_plate: "   ", capacity_kg: 0})
+
+    body = authed(sub) |> get_me() |> json_response(404)
+
+    assert body["error"] == "no_driver_record"
+  end
+
   test "answers 503 when identity is unreachable" do
     sub = principal()
     _driver = active_driver_fixture(sub)

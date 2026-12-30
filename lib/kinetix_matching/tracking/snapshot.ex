@@ -39,8 +39,11 @@ defmodule KinetixMatching.Tracking.Snapshot do
            active_jobs(courier_principal_id)
          )}
 
+      {:ok, %{may_drive: false, vehicle_plate: plate}} ->
+        if blank_plate?(plate), do: {:error, :not_found}, else: {:error, :pending_approval}
+
       {:ok, %{may_drive: false}} ->
-        {:error, :pending_approval}
+        {:error, :not_found}
 
       {:error, :not_found} ->
         {:error, :not_found}
@@ -51,6 +54,10 @@ defmodule KinetixMatching.Tracking.Snapshot do
   end
 
   def fetch(_courier_principal_id), do: {:error, :not_found}
+
+  @spec blank_plate?(term()) :: boolean()
+  defp blank_plate?(plate) when is_binary(plate), do: String.trim(plate) == ""
+  defp blank_plate?(_), do: true
 
   @spec last_ping(Types.principal_id()) :: LocationPing.t() | nil
   defp last_ping(courier_principal_id) do

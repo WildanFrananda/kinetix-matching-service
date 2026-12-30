@@ -376,5 +376,12 @@ defmodule KinetixMatching.TrackingTest do
 
       assert {:error, :pending_approval} = Tracking.driver_for_principal(principal)
     end
+
+    test "reports a courier with no filed vehicle plate as unlinked, not as pending" do
+      principal = "principal-no-plate-#{System.unique_integer([:positive])}"
+      _missing = registered_driver_fixture(principal, %{vehicle_plate: "", capacity_kg: 0})
+
+      assert {:error, :unlinked} = Tracking.driver_for_principal(principal)
+    end
   end
 end
