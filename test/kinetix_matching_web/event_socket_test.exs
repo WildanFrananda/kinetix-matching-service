@@ -48,15 +48,19 @@ defmodule KinetixMatchingWeb.EventSocketTest do
   end
 
   describe "courier initialization and snapshot" do
-    test "connects in offline duty with null activeOrder", %{driver: driver, snapshot: snapshot} do
+    test "connects in offline duty with null activeOrder and empty activeOrders", %{
+      driver: driver,
+      snapshot: snapshot
+    } do
       assert snapshot["event"] == "matching.job.snapshot"
       assert snapshot["orderId"] == nil
       assert snapshot["data"]["dutyStatus"] == "offline"
       assert snapshot["data"]["activeOrder"] == nil
+      assert snapshot["data"]["activeOrders"] == []
       assert {:ok, %{status: :offline}} = Tracking.fetch_state(driver.id)
     end
 
-    test "reconnecting driver receives their in-flight order with monotonic sequence" do
+    test "reconnecting driver receives their in-flight order with monotonic sequence and context" do
       driver = driver_fixture(%{capacity_kg: 100})
       on_exit(fn -> cleanup(driver.id) end)
 
@@ -78,7 +82,14 @@ defmodule KinetixMatchingWeb.EventSocketTest do
           dropoff_latitude: -6.9,
           dropoff_longitude: 107.6,
           weight_kg: 50,
-          order_number: order_number
+          order_number: order_number,
+          pickup_address: "Jl. Gatot Subroto 10, Jakarta",
+          dropoff_address: "Jl. Asia Afrika 20, Bandung",
+          merchant_store_name: "Kinetix Hub",
+          recipient_name: "Siti Aminah",
+          shipping_service_tier: "SAME_DAY",
+          shipping_fee_minor: 2_500_000,
+          shipping_fee_currency: "IDR"
         })
 
       assert order.event_sequence == 1
@@ -99,6 +110,14 @@ defmodule KinetixMatchingWeb.EventSocketTest do
       assert snapshot["data"]["activeOrder"]["id"] == order.id
       assert snapshot["data"]["activeOrder"]["orderNumber"] == order_number
       assert snapshot["data"]["activeOrder"]["courierPrincipalId"] == driver.id
+      assert snapshot["data"]["activeOrder"]["pickupAddress"] == "Jl. Gatot Subroto 10, Jakarta"
+      assert snapshot["data"]["activeOrder"]["dropoffAddress"] == "Jl. Asia Afrika 20, Bandung"
+      assert snapshot["data"]["activeOrder"]["merchantStoreName"] == "Kinetix Hub"
+      assert snapshot["data"]["activeOrder"]["recipientName"] == "Siti Aminah"
+      assert snapshot["data"]["activeOrder"]["shippingServiceTier"] == "SAME_DAY"
+      assert snapshot["data"]["activeOrder"]["shippingFeeMinor"] == 2_500_000
+      assert snapshot["data"]["activeOrder"]["shippingFeeCurrency"] == "IDR"
+      assert snapshot["data"]["activeOrders"] == [snapshot["data"]["activeOrder"]]
     end
   end
 
@@ -441,6 +460,7 @@ defmodule KinetixMatchingWeb.EventSocketTest do
       snapshot_json = Jason.decode!(elem(snapshot_frame, 1))
       assert snapshot_json["event"] == "matching.job.snapshot"
       assert snapshot_json["data"]["activeOrder"] == nil
+      assert snapshot_json["data"]["activeOrders"] == []
     end
   end
 

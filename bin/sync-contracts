@@ -13,8 +13,8 @@ set -eu
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="https://github.com/WildanFrananda/kinetix-contracts.git"
-TAG="v1.16.0"
-COMMIT="cf8c783eabc29032adafbfeabcd58c5286e155c0"
+TAG="v1.17.1"
+COMMIT="87b002718afed0a6e4d90607d283ec12ea123561"
 DEST="$HERE/.contracts"
 
 if [ -n "${CONTRACTS_LOCAL_DIR:-}" ]; then

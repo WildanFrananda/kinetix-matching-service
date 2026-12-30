@@ -33,7 +33,8 @@ defmodule KinetixMatching.CourierTelemetryServer do
              request.merchant_principal_id,
              point(request.pickup_point),
              point(request.delivery_point),
-             request.parcel_weight_grams
+             request.parcel_weight_grams,
+             dispatch_context(request)
            ),
          {:ok, principal_id} <- payable_principal(order) do
       vehicle_plate = assigned_vehicle_plate(principal_id)
@@ -135,6 +136,43 @@ defmodule KinetixMatching.CourierTelemetryServer do
        do: {latitude, longitude}
 
   defp point(_absent), do: nil
+
+  @spec dispatch_context(KinetixMatching.Proto.Fleet.V1.DispatchCourierRequest.t()) ::
+          KinetixMatching.Dispatch.dispatch_context()
+  defp dispatch_context(request) do
+    {fee_minor, fee_currency} = money(request.shipping_fee)
+
+    %{
+      pickup_address: blank_to_nil(request.pickup_address_text),
+      dropoff_address: blank_to_nil(request.delivery_address_text),
+      merchant_store_name: blank_to_nil(request.merchant_store_name),
+      recipient_name: blank_to_nil(request.recipient_name),
+      shipping_service_tier: blank_to_nil(request.shipping_service_tier),
+      shipping_fee_minor: fee_minor,
+      shipping_fee_currency: fee_currency
+    }
+  end
+
+  @spec blank_to_nil(term()) :: String.t() | nil
+  defp blank_to_nil(value) when is_binary(value) do
+    case String.trim(value) do
+      "" -> nil
+      trimmed -> trimmed
+    end
+  end
+
+  defp blank_to_nil(_other), do: nil
+
+  @spec money(term()) :: {non_neg_integer() | nil, String.t() | nil}
+  defp money(%{amount_minor: minor, currency: currency})
+       when is_integer(minor) and minor >= 0 do
+    case blank_to_nil(currency) do
+      nil -> {nil, nil}
+      code -> {minor, String.upcase(code)}
+    end
+  end
+
+  defp money(_absent), do: {nil, nil}
 
   @spec payable_principal(KinetixMatching.Dispatch.Delivery.t()) ::
           {:ok, String.t()}
