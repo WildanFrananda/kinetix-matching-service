@@ -66,5 +66,29 @@ defmodule KinetixMatchingWeb.Events.EnvelopeTest do
     assert mapped.weightKg == 12
     assert mapped.eventSequence == 3
     assert mapped.assignedAt == DateTime.to_iso8601(now)
+    assert mapped.podPhotoUrl == nil
+  end
+
+  test "maps delivered podPhotoUrl to a signed readable URL" do
+    key = "orders/42/abc123.jpg"
+    raw_url = KinetixMatching.FakeStorage.object_url(key)
+
+    order = %Order{
+      id: 42,
+      order_number: "ORD-42",
+      status: :delivered,
+      merchant_principal_id: "merchant-1",
+      courier_principal_id: "principal-7",
+      weight_kg: 5,
+      pickup_latitude: -6.2,
+      pickup_longitude: 106.8,
+      dropoff_latitude: -6.21,
+      dropoff_longitude: 106.82,
+      pod_photo_url: raw_url,
+      event_sequence: 4
+    }
+
+    mapped = Mapper.order_payload(order)
+    assert mapped.podPhotoUrl == KinetixMatching.FakeStorage.read_url(key)
   end
 end
