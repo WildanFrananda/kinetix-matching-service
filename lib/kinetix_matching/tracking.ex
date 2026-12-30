@@ -37,14 +37,28 @@ defmodule KinetixMatching.Tracking do
   def courier_standing(courier_principal_id)
       when is_binary(courier_principal_id) and courier_principal_id != "" do
     case Identity.courier_standing(courier_principal_id) do
-      {:ok, %{may_drive: true} = standing} -> {:ok, standing}
-      {:ok, %{may_drive: false}} -> {:error, :pending_approval}
-      {:error, :not_found} -> {:error, :not_found}
-      {:error, :unavailable} -> {:error, :identity_unavailable}
+      {:ok, %{may_drive: true} = standing} ->
+        {:ok, standing}
+
+      {:ok, %{may_drive: false, vehicle_plate: plate}} ->
+        if blank_plate?(plate), do: {:error, :not_found}, else: {:error, :pending_approval}
+
+      {:ok, %{may_drive: false}} ->
+        {:error, :not_found}
+
+      {:error, :not_found} ->
+        {:error, :not_found}
+
+      {:error, :unavailable} ->
+        {:error, :identity_unavailable}
     end
   end
 
   def courier_standing(_courier_principal_id), do: {:error, :not_found}
+
+  @spec blank_plate?(term()) :: boolean()
+  defp blank_plate?(plate) when is_binary(plate), do: String.trim(plate) == ""
+  defp blank_plate?(_), do: true
 
   @spec driver_for_principal(Types.principal_id()) ::
           {:ok, Identity.standing()}
