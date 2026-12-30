@@ -4,6 +4,7 @@ defmodule KinetixMatchingWeb.Events.Mapper do
   into unified X21 wire maps.
   """
 
+  alias KinetixMatching.Dispatch
   alias KinetixMatching.Dispatch.Delivery, as: Order
   alias KinetixMatching.Tracking.Telemetry
   alias KinetixMatching.Types
@@ -30,7 +31,7 @@ defmodule KinetixMatchingWeb.Events.Mapper do
       shippingFeeCurrency: order.shipping_fee_currency,
       assignedAt: Envelope.iso8601(order.assigned_at),
       deliveredAt: Envelope.iso8601(order.delivered_at),
-      podPhotoUrl: order.pod_photo_url,
+      podPhotoUrl: Dispatch.photo_for_review(order),
       podSignature: order.pod_signature,
       eventSequence: order.event_sequence
     }

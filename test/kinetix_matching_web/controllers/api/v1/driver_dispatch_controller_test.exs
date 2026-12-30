@@ -189,6 +189,9 @@ defmodule KinetixMatchingWeb.Api.V1.DriverDispatchControllerTest do
         |> json_response(200)
 
       assert Enum.map(delivered_body["data"], & &1["id"]) == [delivered.id]
+      assert [delivered_item] = delivered_body["data"]
+      assert delivered_item["podPhotoUrl"] == Dispatch.photo_for_review(delivered)
+      assert String.contains?(delivered_item["podPhotoUrl"], "X-Amz-Signature=read")
 
       all_body =
         authed(sub)
