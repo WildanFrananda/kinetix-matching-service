@@ -119,6 +119,39 @@ defmodule KinetixMatching.Dispatch.EvidenceFeedTest do
     assert numbers(while_open) ++ numbers(once_committed) == [early, late]
   end
 
+  test "orders transaction ids numerically across decimal digit boundaries" do
+    database = ScratchDatabase.start!()
+    on_exit(fn -> ScratchDatabase.stop!(database) end)
+    ScratchDatabase.use!(database)
+
+    photo = :crypto.hash(:sha256, "digit-boundary-photo")
+    first_order = job!("ORD-XID-999")
+    second_order = job!("ORD-XID-1000")
+
+    Repo.query!(
+      """
+      INSERT INTO delivery_evidence
+        (transaction_id, delivery_id, order_number, driver_principal_id, photo_sha256, delivered_at)
+      VALUES
+        ('9'::xid8, $1, $2, 'courier-xid-9', $3, now()),
+        ('10'::xid8, $4, $5, 'courier-xid-10', $3, now())
+      """,
+      [
+        first_order.id,
+        first_order.order_number,
+        photo,
+        second_order.id,
+        second_order.order_number
+      ]
+    )
+
+    page = EvidenceFeed.since({0, 0}, 500)
+
+    assert Enum.map(page.deliveries, & &1.order_number) == ["ORD-XID-999", "ORD-XID-1000"]
+    assert Enum.map(page.deliveries, &elem(&1.position, 0)) == [9, 10]
+    assert elem(page.next, 0) == 10
+  end
+
   test "evidence written in an earlier transaction does not cover a later delivery" do
     order = job!(number())
 

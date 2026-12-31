@@ -21,12 +21,12 @@ defmodule KinetixMatching.Dispatch.EvidenceFeed do
   @type page :: %{deliveries: [delivery()], next: position(), has_more: boolean()}
 
   @query """
-  SELECT transaction_id::text, sequence, order_number, driver_principal_id, photo_sha256,
-         signature_sha256, delivered_at
-  FROM delivery_evidence
-  WHERE (transaction_id, sequence) > ($1::text::xid8, $2)
-    AND transaction_id < pg_snapshot_xmin(pg_current_snapshot())
-  ORDER BY transaction_id, sequence
+  SELECT e.transaction_id::text AS transaction_id_text, e.sequence, e.order_number,
+         e.driver_principal_id, e.photo_sha256, e.signature_sha256, e.delivered_at
+  FROM delivery_evidence e
+  WHERE (e.transaction_id, e.sequence) > ($1::text::xid8, $2)
+    AND e.transaction_id < pg_snapshot_xmin(pg_current_snapshot())
+  ORDER BY e.transaction_id, e.sequence
   LIMIT $3
   """
 

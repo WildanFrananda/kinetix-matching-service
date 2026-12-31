@@ -143,6 +143,7 @@ defmodule KinetixMatching.CourierTelemetryServer do
     {fee_minor, fee_currency} = money(request.shipping_fee)
 
     %{
+      customer_principal_id: blank_to_nil(request.customer_principal_id),
       pickup_address: blank_to_nil(request.pickup_address_text),
       dropoff_address: blank_to_nil(request.delivery_address_text),
       merchant_store_name: blank_to_nil(request.merchant_store_name),

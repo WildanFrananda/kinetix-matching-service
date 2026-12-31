@@ -24,6 +24,7 @@ defmodule KinetixMatching.Dispatch.Delivery do
           courier_principal_id: Types.principal_id() | nil,
           order_number: String.t() | nil,
           merchant_principal_id: String.t() | nil,
+          customer_principal_id: String.t() | nil,
           awb_number: String.t() | nil,
           pickup_address: String.t() | nil,
           dropoff_address: String.t() | nil,
@@ -67,6 +68,7 @@ defmodule KinetixMatching.Dispatch.Delivery do
     field(:assigned_at, :utc_datetime_usec)
     field(:order_number, :string)
     field(:merchant_principal_id, :string)
+    field(:customer_principal_id, :string)
     field(:awb_number, :string)
     field(:pickup_address, :string)
     field(:dropoff_address, :string)
@@ -99,6 +101,7 @@ defmodule KinetixMatching.Dispatch.Delivery do
         [
           :weight_kg,
           :merchant_principal_id,
+          :customer_principal_id,
           :order_number,
           :awb_number,
           :pickup_address,
@@ -116,6 +119,7 @@ defmodule KinetixMatching.Dispatch.Delivery do
     |> validate_coordinate(:dropoff_latitude, -90, 90)
     |> validate_coordinate(:dropoff_longitude, -180, 180)
     |> validate_number(:weight_kg, greater_than_or_equal_to: 0, less_than_or_equal_to: 5_000)
+    |> validate_length(:customer_principal_id, max: 128)
     |> validate_length(:pickup_address, max: 500)
     |> validate_length(:dropoff_address, max: 500)
     |> validate_length(:merchant_store_name, max: 255)
