@@ -5,6 +5,7 @@ defmodule KinetixMatching.Dispatch do
 
   import Ecto.Query
 
+  alias KinetixMatching.Dispatch.AssignmentNotifier
   alias KinetixMatching.Dispatch.Delivery, as: Order
   alias KinetixMatching.Dispatch.DeliveryEvidence
   alias KinetixMatching.Dispatch.DeliveryReporter
@@ -703,6 +704,7 @@ defmodule KinetixMatching.Dispatch do
   defp broadcast_on_success({:ok, order} = ok, courier_principal_id) do
     :ok = Events.broadcast(courier_principal_id, {:order_assigned, order})
     :ok = Events.broadcast_order(order)
+    :ok = AssignmentNotifier.notify_assigned(order, courier_principal_id)
     ok
   end
 

@@ -9,7 +9,8 @@ defmodule KinetixMatching.Observability.GrpcClientMetricsSeed do
 
   @calls [
     {"identity", "/identity.v1.IdentityService/GetCourierStanding"},
-    {"order", "/order.v1.OrderService/OrderDelivered"}
+    {"order", "/order.v1.OrderService/OrderDelivered"},
+    {"notification", "/notification.v1.NotificationService/Notify"}
   ]
 
   @spec child_spec(keyword()) :: Supervisor.child_spec()
