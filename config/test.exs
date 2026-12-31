@@ -62,6 +62,11 @@ config :swoosh, :api_client, false
 
 config :kinetix_matching, KinetixMatching.Clients.Identity, impl: KinetixMatching.FakeIdentity
 config :kinetix_matching, KinetixMatching.Clients.Order, impl: KinetixMatching.FakeOrder
+
+config :kinetix_matching, KinetixMatching.Clients.Notification,
+  impl: KinetixMatching.FakeNotification
+
+config :kinetix_matching, KinetixMatching.Dispatch.AssignmentNotifier, async: false
 config :kinetix_matching, :time_zone, "Asia/Jakarta"
 config :kinetix_matching, KinetixMatching.Storage, impl: KinetixMatching.FakeStorage
 

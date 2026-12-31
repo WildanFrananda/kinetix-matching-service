@@ -59,6 +59,14 @@ if config_env() != :test do
     host:
       required.("ORDER_GRPC_HOST", "the host:port of order's gRPC server, told of every delivery")
 
+  case System.get_env("NOTIFICATION_GRPC_HOST") do
+    host when is_binary(host) and host != "" ->
+      config :kinetix_matching, KinetixMatching.Clients.NotificationGrpc, host: host
+
+    _unset ->
+      :ok
+  end
+
   config :kinetix_matching,
          :time_zone,
          required.("KINETIX_TIME_ZONE", "the IANA zone the platform's day is counted in")

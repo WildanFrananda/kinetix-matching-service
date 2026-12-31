@@ -31,6 +31,17 @@ defmodule KinetixMatching.RuntimeConfigTest do
     assert config[:kinetix_matching][:time_zone] == "Asia/Jakarta"
   end
 
+  test "configures notification's address when NOTIFICATION_GRPC_HOST is set" do
+    previous = System.get_env("NOTIFICATION_GRPC_HOST")
+    on_exit(fn -> restore({"NOTIFICATION_GRPC_HOST", previous}) end)
+
+    System.put_env("NOTIFICATION_GRPC_HOST", "kinetix-notification-service:50057")
+    config = read()
+
+    assert config[:kinetix_matching][KinetixMatching.Clients.NotificationGrpc][:host] ==
+             "kinetix-notification-service:50057"
+  end
+
   describe "in production" do
     @production %{
       "DATABASE_URL" => "ecto://matching:not-a-secret@localhost/kinetix_matching",
