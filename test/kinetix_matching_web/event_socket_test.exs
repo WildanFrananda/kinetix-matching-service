@@ -83,6 +83,8 @@ defmodule KinetixMatchingWeb.EventSocketTest do
           dropoff_longitude: 107.6,
           weight_kg: 50,
           order_number: order_number,
+          merchant_principal_id: "merchant-principal-9",
+          customer_principal_id: "customer-principal-9",
           pickup_address: "Jl. Gatot Subroto 10, Jakarta",
           dropoff_address: "Jl. Asia Afrika 20, Bandung",
           merchant_store_name: "Kinetix Hub",
@@ -109,6 +111,8 @@ defmodule KinetixMatchingWeb.EventSocketTest do
       assert snapshot["data"]["dutyStatus"] == "busy"
       assert snapshot["data"]["activeOrder"]["id"] == order.id
       assert snapshot["data"]["activeOrder"]["orderNumber"] == order_number
+      assert snapshot["data"]["activeOrder"]["merchantPrincipalId"] == "merchant-principal-9"
+      assert snapshot["data"]["activeOrder"]["customerPrincipalId"] == "customer-principal-9"
       assert snapshot["data"]["activeOrder"]["courierPrincipalId"] == driver.id
       assert snapshot["data"]["activeOrder"]["pickupAddress"] == "Jl. Gatot Subroto 10, Jakarta"
       assert snapshot["data"]["activeOrder"]["dropoffAddress"] == "Jl. Asia Afrika 20, Bandung"

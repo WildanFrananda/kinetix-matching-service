@@ -79,6 +79,7 @@ defmodule KinetixMatching.Dispatch do
         ]
 
   @type dispatch_context :: %{
+          optional(:customer_principal_id) => String.t() | nil,
           optional(:pickup_address) => String.t() | nil,
           optional(:dropoff_address) => String.t() | nil,
           optional(:merchant_store_name) => String.t() | nil,
@@ -200,6 +201,7 @@ defmodule KinetixMatching.Dispatch do
     create_order(%{
       order_number: order_number,
       merchant_principal_id: merchant_principal_id,
+      customer_principal_id: Map.get(context, :customer_principal_id),
       pickup_latitude: pickup_lat,
       pickup_longitude: pickup_lng,
       dropoff_latitude: drop_lat,

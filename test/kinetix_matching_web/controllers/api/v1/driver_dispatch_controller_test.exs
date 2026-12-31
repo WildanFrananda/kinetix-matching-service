@@ -60,6 +60,8 @@ defmodule KinetixMatchingWeb.Api.V1.DriverDispatchControllerTest do
             dropoff_longitude: 107.6,
             weight_kg: 5,
             order_number: "ORD-#{System.unique_integer([:positive])}",
+            merchant_principal_id: "merchant-principal-1",
+            customer_principal_id: "customer-principal-1",
             pickup_address: "Jl. Merdeka No. 1, Jakarta",
             dropoff_address: "Jl. Braga No. 12, Bandung",
             merchant_store_name: "Kinetix Mart",
@@ -158,6 +160,8 @@ defmodule KinetixMatchingWeb.Api.V1.DriverDispatchControllerTest do
       assert item["id"] == my_order.id
       assert item["orderNumber"] == my_order.order_number
       assert item["status"] == "assigned"
+      assert item["merchantPrincipalId"] == "merchant-principal-1"
+      assert item["customerPrincipalId"] == "customer-principal-1"
       assert item["courierPrincipalId"] == my_driver.id
       assert item["pickupAddress"] == "Jl. Merdeka No. 1, Jakarta"
       assert item["dropoffAddress"] == "Jl. Braga No. 12, Bandung"

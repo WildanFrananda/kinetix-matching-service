@@ -187,6 +187,7 @@ defmodule KinetixMatching.CourierTelemetryServerTest do
         CourierTelemetryServer.dispatch_courier(
           %DispatchCourierRequest{
             merchant_principal_id: @merchant,
+            customer_principal_id: "  cust-principal-42  ",
             order_number: number,
             pickup_point: %GeoPoint{latitude: elem(@pickup, 0), longitude: elem(@pickup, 1)},
             delivery_point: %GeoPoint{latitude: -6.2088, longitude: 106.8456},
@@ -203,6 +204,7 @@ defmodule KinetixMatching.CourierTelemetryServerTest do
       assert res.success == true
 
       job = Repo.get_by!(Order, order_number: number)
+      assert job.customer_principal_id == "cust-principal-42"
       assert job.pickup_address == "Jl. Sudirman No. 1, Jakarta"
       assert job.dropoff_address == "Jl. Thamrin No. 9, Jakarta"
       assert job.merchant_store_name == "Kinetix Flagship"
@@ -220,6 +222,7 @@ defmodule KinetixMatching.CourierTelemetryServerTest do
         CourierTelemetryServer.dispatch_courier(
           %DispatchCourierRequest{
             merchant_principal_id: @merchant,
+            customer_principal_id: "   ",
             order_number: number,
             pickup_point: %GeoPoint{latitude: elem(@pickup, 0), longitude: elem(@pickup, 1)},
             delivery_point: %GeoPoint{latitude: -6.2088, longitude: 106.8456},
@@ -236,6 +239,7 @@ defmodule KinetixMatching.CourierTelemetryServerTest do
       assert res.success == true
 
       job = Repo.get_by!(Order, order_number: number)
+      assert job.customer_principal_id == nil
       assert job.pickup_address == nil
       assert job.dropoff_address == nil
       assert job.merchant_store_name == nil

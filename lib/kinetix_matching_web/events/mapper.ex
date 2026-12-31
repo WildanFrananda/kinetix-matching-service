@@ -18,6 +18,7 @@ defmodule KinetixMatchingWeb.Events.Mapper do
       awbNumber: order.awb_number,
       status: Atom.to_string(order.status),
       merchantPrincipalId: order.merchant_principal_id,
+      customerPrincipalId: order.customer_principal_id,
       courierPrincipalId: order.courier_principal_id,
       weightKg: order.weight_kg,
       pickup: %{latitude: order.pickup_latitude, longitude: order.pickup_longitude},
